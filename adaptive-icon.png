@@ -1,0 +1,8 @@
+export const colors = {
+  background: '#F6F6F8',
+  white: '#FFFFFF',
+  primary: '#292381',
+  text: '#18213A',
+  gray: '#7A849B',
+  lightGray: '#E6E8F0',
+};

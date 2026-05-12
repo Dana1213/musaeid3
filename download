@@ -1,0 +1,126 @@
+import 'react-native-gesture-handler';
+import React from 'react';
+import { Ionicons } from '@expo/vector-icons';
+import { NavigationContainer } from '@react-navigation/native';
+import { createStackNavigator } from '@react-navigation/stack';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+
+import Login from './screens/Login';
+import Signup from './screens/SignUp';
+import Home from './screens/Home';
+import ServiceCategory from './screens/ServiceCategory';
+import InspectionCategory from './screens/InspectionCategory';
+import NewRequest from './screens/NewRequest';
+import RequestSubmitted from './screens/RequestSubmitted';
+import ChooseTechnicianScreen from './screens/ChooseTechnicianScreen';
+import TechnicianProfileScreen from './screens/TechnicianProfileScreen';
+import ProfileScreen from './screens/ProfileScreen';
+import PersonalInformationScreen from './screens/PersonalInformationScreen';
+import SavedAddressesScreen from './screens/SavedAddressesScreen';
+import MyPreviousRequestsScreen from './screens/MyPreviousRequestsScreen';
+import ContactSupportScreen from './screens/ContactSupportScreen';
+import FAQsScreen from './screens/FAQsScreen';
+import ReportProblemScreen from './screens/ReportProblemScreen';
+import TermsConditionsScreen from './screens/TermsConditionsScreen';
+import MessagesScreen from './screens/MessagesScreen';
+import ChatScreen from './screens/ChatScreen';
+import NotificationsScreen from './screens/NotificationsScreen';
+import RequestDetailsScreen from './screens/RequestDetailsScreen';
+import RequestTrackingScreen from './screens/RequestTrackingScreen';
+import OfferComparisonScreen from './screens/OfferComparisonScreen';
+import CustomServiceScreen from './screens/CustomServiceScreen';
+import InspectionOfferScreen from './screens/InspectionOfferScreen';
+import PaymentOverviewScreen from './screens/PaymentOverviewScreen';
+import PaymentSuccessScreen from './screens/PaymentSuccessScreen';
+import RateTechnicianScreen from './screens/RateTechnicianScreen';
+import RatingSubmittedScreen from './screens/RatingSubmittedScreen';
+import MyRatingsScreen from './screens/MyRatingsScreen';
+import HelpSupportScreen from './screens/HelpSupportScreen';
+import PrivacyPolicyScreen from './screens/PrivacyPolicyScreen';
+import OTPVerificationScreen from './screens/OTPVerificationScreen';
+import ForgotPasswordPhoneScreen from './screens/ForgotPasswordPhoneScreen';
+import ResetPasswordScreen from './screens/ResetPasswordScreen';
+import SplashScreen from './screens/SplashScreen';
+import OnboardingScreen from './screens/OnboardingScreen';
+
+const Stack = createStackNavigator();
+const Tab = createBottomTabNavigator();
+const PRIMARY = '#292381';
+
+function MainTabs() {
+  return (
+    <Tab.Navigator
+      screenOptions={({ route }) => ({
+        headerShown: false,
+        tabBarActiveTintColor: PRIMARY,
+        tabBarInactiveTintColor: '#9AA6B8',
+        tabBarStyle: {
+          height: 74,
+          paddingTop: 8,
+          paddingBottom: 10,
+          borderTopColor: '#EEF0F5',
+          backgroundColor: '#FFFFFF',
+        },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '800' },
+        tabBarIcon: ({ color, size }) => {
+          const icons = {
+            Home: 'home',
+            Requests: 'clipboard-outline',
+            Messages: 'chatbox-outline',
+            Notifications: 'notifications-outline',
+            Profile: 'person-outline',
+          };
+          return <Ionicons name={icons[route.name]} size={size || 22} color={color} />;
+        },
+      })}
+    >
+      <Tab.Screen name="Home" component={Home} />
+      <Tab.Screen name="Requests" component={MyPreviousRequestsScreen} />
+      <Tab.Screen name="Messages" component={MessagesScreen} />
+      <Tab.Screen name="Notifications" component={NotificationsScreen} />
+      <Tab.Screen name="Profile" component={ProfileScreen} />
+    </Tab.Navigator>
+  );
+}
+
+export default function App() {
+  return (
+    <NavigationContainer>
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="Splash" component={SplashScreen} />
+        <Stack.Screen name="Onboarding" component={OnboardingScreen} />
+        <Stack.Screen name="Login" component={Login} />
+        <Stack.Screen name="Signup" component={Signup} />
+        <Stack.Screen name="OTPVerification" component={OTPVerificationScreen} />
+        <Stack.Screen name="ForgotPasswordPhone" component={ForgotPasswordPhoneScreen} />
+        <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
+        <Stack.Screen name="MainTabs" component={MainTabs} />
+        <Stack.Screen name="ServiceCategory" component={ServiceCategory} />
+        <Stack.Screen name="InspectionCategory" component={InspectionCategory} />
+        <Stack.Screen name="NewRequest" component={NewRequest} />
+        <Stack.Screen name="ChooseTechnician" component={ChooseTechnicianScreen} />
+        <Stack.Screen name="TechnicianProfile" component={TechnicianProfileScreen} />
+        <Stack.Screen name="RequestSubmitted" component={RequestSubmitted} />
+        <Stack.Screen name="PersonalInformation" component={PersonalInformationScreen} />
+        <Stack.Screen name="SavedAddresses" component={SavedAddressesScreen} />
+        <Stack.Screen name="ContactSupport" component={ContactSupportScreen} />
+        <Stack.Screen name="FAQs" component={FAQsScreen} />
+        <Stack.Screen name="ReportProblem" component={ReportProblemScreen} />
+        <Stack.Screen name="TermsConditions" component={TermsConditionsScreen} />
+        <Stack.Screen name="Chat" component={ChatScreen} />
+        <Stack.Screen name="RequestDetails" component={RequestDetailsScreen} />
+        <Stack.Screen name="RequestTracking" component={RequestTrackingScreen} />
+        <Stack.Screen name="OfferComparison" component={OfferComparisonScreen} />
+        <Stack.Screen name="CustomService" component={CustomServiceScreen} />
+        <Stack.Screen name="InspectionOffer" component={InspectionOfferScreen} />
+        <Stack.Screen name="PaymentOverview" component={PaymentOverviewScreen} />
+        <Stack.Screen name="PaymentSuccess" component={PaymentSuccessScreen} />
+        <Stack.Screen name="RateTechnician" component={RateTechnicianScreen} />
+        <Stack.Screen name="RatingSubmitted" component={RatingSubmittedScreen} />
+        <Stack.Screen name="MyRatings" component={MyRatingsScreen} />
+        <Stack.Screen name="HelpSupport" component={HelpSupportScreen} />
+        <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
+      </Stack.Navigator>
+    </NavigationContainer>
+  );
+}

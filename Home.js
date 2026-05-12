@@ -1,0 +1,11 @@
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, TextInput, Alert, ScrollView } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+
+const C = { primary:'#292381', bg:'#F7F7FA', text:'#18213A', gray:'#7A849B' };
+export default function CustomServiceScreen({ navigation }) {
+  const [title,setTitle]=useState(''); const [desc,setDesc]=useState('');
+  const submit=()=>{ if(!title.trim()||!desc.trim()) return Alert.alert('Missing data','Write service name and description.'); navigation.navigate('NewRequest',{ service:{category_id:1, category_name:'Electrical Services'}, selectedService:{title:`Custom: ${title}`}, requestType:'open_request'}); };
+  return <View style={s.safe}><View style={s.header}><TouchableOpacity onPress={()=>navigation.goBack()}><Ionicons name="arrow-back" size={25} color={C.primary}/></TouchableOpacity><Text style={s.title}>Custom Service</Text><View style={{width:25}} /></View><ScrollView contentContainerStyle={s.body}><Text style={s.h}>Service not listed?</Text><Text style={s.p}>Describe your issue and Musaeid will route it to suitable technicians.</Text><TextInput style={s.input} placeholder="Service name" value={title} onChangeText={setTitle}/><TextInput style={s.area} placeholder="Describe the problem" value={desc} onChangeText={setDesc} multiline/><TouchableOpacity style={s.btn} onPress={submit}><Text style={s.btnText}>Continue request</Text></TouchableOpacity></ScrollView></View>
+}
+const s=StyleSheet.create({safe:{flex:1,backgroundColor:C.bg}, header:{height:82,paddingTop:30,paddingHorizontal:20,backgroundColor:'#fff',flexDirection:'row',alignItems:'center',justifyContent:'space-between'}, title:{fontSize:22,fontWeight:'800',color:C.text}, body:{padding:20}, h:{fontSize:28,fontWeight:'900',color:C.text}, p:{color:C.gray,lineHeight:22,marginTop:10,marginBottom:20}, input:{backgroundColor:'#fff',height:56,borderRadius:16,paddingHorizontal:16,marginBottom:14}, area:{backgroundColor:'#fff',height:150,borderRadius:16,padding:16,textAlignVertical:'top'}, btn:{height:56,borderRadius:16,backgroundColor:C.primary,alignItems:'center',justifyContent:'center',marginTop:20}, btnText:{color:'#fff',fontWeight:'800',fontSize:16}});

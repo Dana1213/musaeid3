@@ -1,0 +1,259 @@
+import { supabase } from '../lib/supabase';
+import { getStoredUser, setCurrentUser } from './session';
+
+export const CATEGORY_SPECIALIZATION = {
+  1: 'electrical',
+  2: 'plumbing',
+  3: 'hvac',
+  4: 'appliances',
+};
+
+export function formatSAR(value) {
+  const number = Number(value || 0);
+  return `${number.toFixed(0)} SAR`;
+}
+
+export function todayISO() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export function normalizePhone(phone) {
+  const digits = String(phone || '').replace(/[^0-9]/g, '');
+  if (digits.startsWith('966')) return `+${digits}`;
+  if (digits.startsWith('0')) return `+966${digits.slice(1)}`;
+  if (digits.length === 9 && digits.startsWith('5')) return `+966${digits}`;
+  return phone || '';
+}
+
+export async function findUserByEmail(email) {
+  if (!email) return null;
+  const { data, error } = await supabase
+    .from('users')
+    .select('*')
+    .eq('email', email.trim().toLowerCase())
+    .maybeSingle();
+  if (error) return null;
+  return data || null;
+}
+
+export async function ensureCustomerForUser(userRow) {
+  if (!userRow?.user_id) throw new Error('User row is missing. Please login again.');
+
+  const { data: existing, error: findError } = await supabase
+    .from('customers')
+    .select('customer_id')
+    .eq('customer_id', userRow.user_id)
+    .maybeSingle();
+
+  if (!findError && existing?.customer_id) return existing.customer_id;
+
+  const { error: insertError } = await supabase
+    .from('customers')
+    .insert([{ customer_id: userRow.user_id, address: userRow.location || 'Dammam', preferred_language: 'ar' }]);
+
+  if (insertError && !String(insertError.message || '').toLowerCase().includes('duplicate')) {
+    throw insertError;
+  }
+
+  return userRow.user_id;
+}
+
+export async function ensureUserProfile({ email, password, fullName, phone, location = 'Dammam' }) {
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  const normalizedPhone = normalizePhone(phone || `05${Math.floor(10000000 + Math.random() * 89999999)}`);
+
+  let userRow = await findUserByEmail(normalizedEmail);
+  if (!userRow) {
+    const { data, error } = await supabase
+      .from('users')
+      .insert([{
+        email: normalizedEmail,
+        password_hash: password || 'supabase_auth',
+        phone_number: normalizedPhone,
+        full_name: fullName?.trim() || normalizedEmail.split('@')[0] || 'Musaeid User',
+        location,
+        is_active: true,
+      }])
+      .select('*')
+      .single();
+
+    if (error) throw error;
+    userRow = data;
+  } else {
+    const updates = {};
+    if (fullName && userRow.full_name !== fullName.trim()) updates.full_name = fullName.trim();
+    if (phone && userRow.phone_number !== normalizedPhone) updates.phone_number = normalizedPhone;
+    if (password) updates.password_hash = password;
+    if (Object.keys(updates).length) {
+      const { data, error } = await supabase
+        .from('users')
+        .update(updates)
+        .eq('user_id', userRow.user_id)
+        .select('*')
+        .single();
+      if (!error && data) userRow = data;
+    }
+  }
+
+  await ensureCustomerForUser(userRow);
+  setCurrentUser(userRow);
+  await seedWelcomeNotification(userRow);
+  return userRow;
+}
+
+export async function getCurrentAppUser() {
+  const stored = getStoredUser();
+  if (stored?.user_id) return stored;
+
+  const { data: sessionData } = await supabase.auth.getSession();
+  const email = sessionData?.session?.user?.email;
+  if (email) {
+    const row = await findUserByEmail(email);
+    if (row) {
+      await ensureCustomerForUser(row);
+      setCurrentUser(row);
+      return row;
+    }
+  }
+
+  const { data, error } = await supabase
+    .from('users')
+    .select('*')
+    .order('user_id', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error || !data) {
+    throw new Error('User not found. Please create an account first.');
+  }
+
+  await ensureCustomerForUser(data);
+  setCurrentUser(data);
+  return data;
+}
+
+export async function getCurrentCustomerId() {
+  const user = await getCurrentAppUser();
+  return ensureCustomerForUser(user);
+}
+
+export async function getServicePrice(technicianId, categoryId) {
+  const { data, error } = await supabase
+    .from('service_pricing')
+    .select('base_price, hourly_rate, call_out_fee, minimum_charge')
+    .eq('technician_id', technicianId)
+    .eq('category_id', categoryId)
+    .eq('is_active', true)
+    .maybeSingle();
+
+  if (!error && data) return Number(data.minimum_charge || data.base_price || 0);
+  return 90;
+}
+
+export async function fetchTechniciansWithPrices(categoryId, scheduledDate, scheduledTime) {
+  let query = supabase
+    .from('technicians')
+    .select(`
+      technician_id,
+      specialization,
+      experience_years,
+      average_rating,
+      total_jobs_completed,
+      users(full_name, email, phone_number, location),
+      service_pricing(base_price, hourly_rate, call_out_fee, minimum_charge, category_id, is_active)
+    `)
+    .eq('verification_status', 'approved');
+
+  const spec = CATEGORY_SPECIALIZATION[Number(categoryId)];
+  if (spec) query = query.eq('specialization', spec);
+
+  const { data, error } = await query;
+  if (error) throw error;
+  let list = data || [];
+
+  if (scheduledDate && scheduledTime) {
+    const available = [];
+    for (const tech of list) {
+      const { data: ok, error: rpcError } = await supabase.rpc('is_technician_available', {
+        p_technician_id: tech.technician_id,
+        p_date: scheduledDate,
+        p_time: scheduledTime,
+      });
+      if (rpcError || ok !== false) available.push(tech);
+    }
+    list = available;
+  }
+
+  return list.map((tech) => {
+    const row = (tech.service_pricing || []).find((p) => Number(p.category_id) === Number(categoryId) && p.is_active) || {};
+    const price = Number(row.minimum_charge || row.base_price || 80 + Number(tech.experience_years || 0) * 10);
+    return { ...tech, calculated_price: price };
+  });
+}
+
+export async function createNotification(userId, type, title, message, relatedId) {
+  if (!userId) return { error: null };
+  return supabase.from('notifications').insert([
+    { user_id: userId, notification_type: type, title, message, related_entity_id: relatedId || null },
+  ]);
+}
+
+export async function updatePasswordByPhone(phone, newPassword) {
+  const normalizedPhone = normalizePhone(phone);
+  const { data, error } = await supabase
+    .from('users')
+    .update({ password_hash: newPassword })
+    .eq('phone_number', normalizedPhone)
+    .select('*')
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('Phone number was not found.');
+  return data;
+}
+
+export async function getSavedAddresses(customerId) {
+  const { data, error } = await supabase
+    .from('saved_addresses')
+    .select('*')
+    .eq('customer_id', customerId)
+    .order('is_default', { ascending: false })
+    .order('created_at', { ascending: false });
+  if (error) return [];
+  return data || [];
+}
+
+export async function addSavedAddress(customerId, payload) {
+  const full = payload.full_address || `${payload.city || ''}, ${payload.area || ''}, ${payload.street || ''}`.replace(/(^,\s*)|(,\s*$)/g, '');
+  const { data, error } = await supabase
+    .from('saved_addresses')
+    .insert([{
+      customer_id: customerId,
+      label: payload.label || 'Home',
+      city: payload.city || 'Dammam',
+      area: payload.area || '',
+      street: payload.street || '',
+      building: payload.building || '',
+      notes: payload.notes || '',
+      full_address: full || 'Dammam',
+      is_default: !!payload.is_default,
+    }])
+    .select('*')
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function seedWelcomeNotification(userRow) {
+  if (!userRow?.user_id) return;
+  const { data } = await supabase
+    .from('notifications')
+    .select('notification_id')
+    .eq('user_id', userRow.user_id)
+    .eq('notification_type', 'request_created')
+    .ilike('title', 'Welcome%')
+    .limit(1);
+  if (!data?.length) {
+    await createNotification(userRow.user_id, 'request_created', `Welcome ${userRow.full_name || ''}`, `Welcome to Musaeid, ${userRow.full_name || 'customer'}! Your account is ready.`, null);
+  }
+}
